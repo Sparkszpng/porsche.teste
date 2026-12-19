@@ -24,6 +24,9 @@ let state = {
 let chartModelsInstance = null;
 let chartPaymentsInstance = null;
 
+// Active KPI animation timers (keyed by element id to prevent overlapping intervals)
+const activeAnimations = {};
+
 // Document Ready
 document.addEventListener('DOMContentLoaded', () => {
     // Check if data is loaded
@@ -228,20 +231,28 @@ function calculateKPIs() {
     document.getElementById('val-top-model').textContent = topModel + (maxSales > 0 ? ` (${maxSales}x)` : '');
 }
 
-// Animate numbers for rich feedback
+// Animate numbers for rich feedback (cancels any in-flight timer on the same element)
 function animateValue(id, value, isCurrency = false) {
     const element = document.getElementById(id);
+    if (!element) return;
+
+    if (activeAnimations[id]) {
+        clearInterval(activeAnimations[id]);
+        delete activeAnimations[id];
+    }
+
     const duration = 500;
     const steps = 20;
     const stepValue = value / steps;
     let currentStep = 0;
 
-    const interval = setInterval(() => {
+    activeAnimations[id] = setInterval(() => {
         currentStep++;
         const currentVal = stepValue * currentStep;
         
         if (currentStep >= steps) {
-            clearInterval(interval);
+            clearInterval(activeAnimations[id]);
+            delete activeAnimations[id];
             element.textContent = isCurrency ? formatCurrency(value) : Math.round(value);
         } else {
             element.textContent = isCurrency ? formatCurrency(currentVal) : Math.round(currentVal);
@@ -255,7 +266,7 @@ function formatCurrency(val) {
         currency: 'USD',
         minimumFractionDigits: 0,
         maximumFractionDigits: 0
-    }).format(val).replace('$', '$ ');
+    }).format(val).replace('$', '$\u00A0');
 }
 
 // Render Table Page
@@ -357,6 +368,9 @@ function renderModelsChart() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: {
+                padding: { left: 26, right: 8 }
+            },
             plugins: {
                 legend: { display: false },
                 tooltip: {
@@ -405,8 +419,9 @@ function renderPaymentsChart() {
         'rgba(46, 117, 89, 0.8)',   // Mamba Green
         'rgba(59, 130, 246, 0.8)',  // Miami Blue
         'rgba(251, 146, 60, 0.8)',  // Papaya Metallic
-        'rgba(107, 114, 128, 0.8)', // Grey
-        'rgba(147, 51, 234, 0.8)'   // Purple
+        'rgba(107, 114, 128, 0.8)', // Slate Grey
+        'rgba(147, 51, 234, 0.8)',  // Ultraviolet
+        'rgba(20, 184, 166, 0.85)'  // Teal Metallic (9th payment method)
     ];
 
     chartPaymentsInstance = new Chart(ctx, {
@@ -423,6 +438,9 @@ function renderPaymentsChart() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            layout: {
+                padding: { left: 26, right: 8 }
+            },
             plugins: {
                 legend: {
                     position: 'right',
